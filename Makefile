@@ -18,7 +18,7 @@ DATA		:=	data
 INCLUDES	:=	include
 APP_TITLE	:=  Ultrahand Reload
 APP_AUTHOR	:=	ppkantorski
-APP_VERSION	:=	1.0.0
+APP_VERSION	:=	1.0.1
 APP_ICON	:=	icon.jpg
 #NO_ICON := 1
 
@@ -27,12 +27,11 @@ APP_ICON	:=	icon.jpg
 #---------------------------------------------------------------------------------
 ARCH	:=	-march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE
 
-CFLAGS	:=	-g -Wall -Os -ffunction-sections -fdata-sections \
-			-ffast-math -fomit-frame-pointer -fno-stack-protector \
-			-flto -ffat-lto-objects \
-            -fuse-linker-plugin -finline-small-functions \
-            -fno-strict-aliasing -frename-registers -falign-functions=16 \
-			$(ARCH) $(DEFINES)
+CFLAGS := -g -Wall -Os -ffunction-sections -fdata-sections \
+          -fomit-frame-pointer -fno-stack-protector \
+          -fno-strict-aliasing -falign-functions=16 \
+          -flto -ffat-lto-objects -fuse-linker-plugin \
+          $(ARCH) $(DEFINES)
 
 CFLAGS	+=	$(INCLUDE) -D__SWITCH__ -DVERSION=\"v$(APP_VERSION)\"
 
