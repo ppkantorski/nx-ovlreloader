@@ -1,4 +1,15 @@
 #---------------------------------------------------------------------------------
+# nx-ovlreloader and Ultrahand Reload: start nx-ovlloader again without a reboot.
+#
+#   make / make nx      Switch 1: the sysmodule (ovlr.nsp, from ovlr.json) and Ultrahand Reload
+#   make ounce          Switch 2: Ultrahand Reload (libounce). There is no sysmodule: kaiHEN
+#                       restarts the loader
+#   make dist           out/ zipped as ovlr.zip (make ounce dist: ovlr-ounce.zip)
+#   make clean          both consoles
+#
+# Sources: source/ (Switch 1) and source/switch2/. Both consoles write out/, so build one at a
+# time. nx-ovlloader's Makefile builds this as its submodule (external/nx-ovlreloader).
+#---------------------------------------------------------------------------------
 .SUFFIXES:
 #---------------------------------------------------------------------------------
 
@@ -7,24 +18,57 @@ $(error "Please set DEVKITPRO in your environment. export DEVKITPRO=<path to>/de
 endif
 
 TOPDIR ?= $(CURDIR)
+
+ifneq ($(filter nx,$(MAKECMDGOALS)),)
+ifneq ($(filter ounce,$(MAKECMDGOALS)),)
+$(error make nx or make ounce, not both: they write the same out/)
+endif
+SWITCH2 := 0
+else ifneq ($(filter ounce,$(MAKECMDGOALS)),)
+SWITCH2 := 1
+endif
+SWITCH2 ?= 0
+export SWITCH2
+# Switch 2: LOGGING=1 (or 2) writes how a reload went to /kaihen/ovl-reload.log (off in a release)
+LOGGING ?= 0
+export LOGGING
+ifeq ($(SWITCH2),1)
+include $(DEVKITPRO)/libounce/switch2_rules
+else
 include $(DEVKITPRO)/libnx/switch_rules
+endif
 
 #---------------------------------------------------------------------------------
 TARGET		:=	ovlr
 BUILD		:=	build
 BUILD_NRO	:=	build_nro
+BUILD_S2	:=	build_switch2
+ifeq ($(SWITCH2),1)
+SOURCES		:=	source/switch2
+else
 SOURCES		:=	source
+endif
 DATA		:=	data
 INCLUDES	:=	include
 APP_TITLE	:=  Ultrahand Reload
 APP_AUTHOR	:=	ppkantorski
-APP_VERSION	:=	1.0.1
+APP_VERSION	:=	1.1.0
 APP_ICON	:=	icon.jpg
 #NO_ICON := 1
 
 #---------------------------------------------------------------------------------
 # options for code generation
 #---------------------------------------------------------------------------------
+ifeq ($(SWITCH2),1)
+ARCH	:=	$(SWITCH2_CPU) -mtp=soft -fPIE
+
+CFLAGS := -g -Wall -O2 -ffunction-sections \
+          $(ARCH) $(DEFINES)
+
+ifneq ($(filter 1 2,$(LOGGING)),)
+CFLAGS	+=	-DRELOAD_LOGGING=1
+endif
+else
 ARCH	:=	-march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE
 
 CFLAGS := -g -Wall -Os -ffunction-sections -fdata-sections \
@@ -32,6 +76,7 @@ CFLAGS := -g -Wall -Os -ffunction-sections -fdata-sections \
           -fno-strict-aliasing -falign-functions=16 \
           -flto -ffat-lto-objects -fuse-linker-plugin \
           $(ARCH) $(DEFINES)
+endif
 
 CFLAGS	+=	$(INCLUDE) -D__SWITCH__ -DVERSION=\"v$(APP_VERSION)\"
 
@@ -41,7 +86,7 @@ CFLAGS += -DBUILDING_NRO_DIRECTIVE=$(BUILDING_NRO_DIRECTIVE)
 CXXFLAGS	:= $(CFLAGS) -fno-rtti -fno-exceptions
 ASFLAGS	:=	-g $(ARCH)
 
-LDFLAGS	=	-specs=$(DEVKITPRO)/libnx/switch.specs -g $(ARCH) \
+LDFLAGS	=	-specs=$(LIBNX)/switch.specs -g $(ARCH) \
 			-Wl,-Map,$(notdir $*.map) -Wl,--gc-sections
 
 LIBS	:= -lnx
@@ -54,6 +99,8 @@ LIBDIRS	:= $(PORTLIBS) $(LIBNX)
 ifeq ($(notdir $(CURDIR)),$(BUILD))
     IN_BUILD_DIR := 1
 else ifeq ($(notdir $(CURDIR)),$(BUILD_NRO))
+    IN_BUILD_DIR := 1
+else ifeq ($(notdir $(CURDIR)),$(BUILD_S2))
     IN_BUILD_DIR := 1
 else
     IN_BUILD_DIR := 0
@@ -107,11 +154,20 @@ else
 	export APP_JSON := $(TOPDIR)/$(CONFIG_JSON)
 endif
 
-.PHONY: all clean dist sysmodule nro
+.PHONY: all clean dist sysmodule nro nro_switch2 nx ounce
 
 #---------------------------------------------------------------------------------
+ifeq ($(SWITCH2),1)
+all: nro_switch2
+	@echo "Build complete! (Switch 2)"
+else
 all: sysmodule nro
 	@echo "Build complete!"
+endif
+
+# nx / ounce: build for that console; next to dist or clean they only pick it (SWITCH2, above)
+nx ounce: $(if $(filter-out nx ounce,$(MAKECMDGOALS)),,all)
+	@:
 
 sysmodule:
 	@echo "Building sys-module..."
@@ -132,19 +188,31 @@ nro:
 	@cp $(BUILD_NRO)/$(TARGET).nro out/switch/Ultrahand-Reload/Ultrahand-Reload.nro
 	@echo "NRO package created in out/switch/Ultrahand-Reload/"
 
+nro_switch2:
+	@echo "Building NRO (Switch 2)..."
+	@[ -d $(BUILD_S2) ] || mkdir -p $(BUILD_S2)
+	@$(MAKE) --no-print-directory -C $(BUILD_S2) -f $(CURDIR)/Makefile BUILDING_NRO_DIRECTIVE=1 DEPSDIR=$(CURDIR)/$(BUILD_S2) OUTPUT=$(CURDIR)/$(BUILD_S2)/$(TARGET)
+	@echo "Creating NRO package..."
+	@rm -rf out/
+	@mkdir -p out/switch/Ultrahand-Reload
+	@cp $(BUILD_S2)/$(TARGET).nro out/switch/Ultrahand-Reload/Ultrahand-Reload.nro
+	@echo "NRO package created in out/switch/Ultrahand-Reload/"
+
 #---------------------------------------------------------------------------------
 clean:
 	@echo clean ...
-	@rm -fr $(BUILD) $(BUILD_NRO) $(TARGET).nsp $(TARGET).nso $(TARGET).npdm $(TARGET).elf $(TARGET).nacp $(TARGET).nro
+	@rm -fr $(BUILD) $(BUILD_NRO) $(BUILD_S2) $(TARGET).nsp $(TARGET).nso $(TARGET).npdm $(TARGET).elf $(TARGET).nacp $(TARGET).nro
 	@rm -rf out/
-	@rm -f $(TARGET).zip
+	@rm -f $(TARGET).zip $(TARGET)-ounce.zip
 
 #---------------------------------------------------------------------------------
+DIST_ZIP	:=	$(TARGET)$(if $(filter 1,$(SWITCH2)),-ounce).zip
+
 dist: all
 	@echo making dist ...
-	@rm -f $(TARGET).zip
-	@cd out; zip -r ../$(TARGET).zip ./*; cd ../
-	@echo "Distribution package created: $(TARGET).zip"
+	@rm -f $(DIST_ZIP)
+	@cd out; zip -r -X ../$(DIST_ZIP) ./* -x "*.DS_Store"; cd ../
+	@echo "Distribution package created: $(DIST_ZIP)"
 
 #---------------------------------------------------------------------------------
 else
