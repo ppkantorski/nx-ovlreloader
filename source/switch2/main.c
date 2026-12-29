@@ -32,9 +32,7 @@
 #include <switch.h>
 #include <kaihen.h>
 
-// The loader's plugin; up to 2.0.4 named "ovll" (still started when only that one is there)
-#define NewPluginName   "nx-ovlloader"
-#define OldPluginName   "ovll"
+#define PluginName      "nx-ovlloader"   // the loader's plugin
 #define LogPath         "sdmc:/kaihen/ovl-reload.log"
 #define PollNs          50000000ULL     // 50 ms
 #define ActionTimeoutNs 15000000000ULL  // 15 s: the start itself waits up to 5 s for ready
@@ -51,13 +49,6 @@ static void writeLog(const char* line) {
 #else
     (void)line;
 #endif
-}
-
-static bool fileExists(const char* path) {
-    FILE* f = fopen(path, "rb");
-    if (!f) return false;
-    fclose(f);
-    return true;
 }
 
 static const char* outcomeName(u32 outcome) {
@@ -86,32 +77,6 @@ int main(int argc, char** argv) {
         snprintf(line, sizeof(line), "Ultrahand Reload: no kaiHEN session (rc=0x%08X)", rc);
         writeLog(line);
         return 1;
-    }
-
-    // nx-ovlloader when its file is there, else the old "ovll"
-    const bool newName = fileExists("sdmc:/kaihen/plugins/" NewPluginName "/" NewPluginName ".nso") ||
-                         fileExists("sdmc:/kaihen/plugins/" NewPluginName ".nso");
-    const char* const PluginName = newName ? NewPluginName : OldPluginName;
-
-    // An old "ovll" still running beside it (this boot started both: nx-ovlloader then left the
-    // overlays to it, see its retireOldLoader) is ended first: one loader only
-    if (newName) {
-        HenPluginName old;
-        memset(&old, 0, sizeof(old));
-        strncpy(old.name, OldPluginName, sizeof(old.name) - 1);
-        HenPluginProcess oldProcess;
-        memset(&oldProcess, 0, sizeof(oldProcess));
-        if (R_SUCCEEDED(henGetPluginProcess(&hen, &old, &oldProcess)) &&
-            oldProcess.state != HenPluginState_Stopped &&
-            R_SUCCEEDED(henRunPluginAction(&hen, &old, HenPluginAction_ForceStop))) {
-            HenPluginActionStatus st;
-            memset(&st, 0, sizeof(st));
-            const u64 t0 = armTicksToNs(armGetSystemTick());
-            while (R_SUCCEEDED(henGetPluginActionStatus(&hen, &st)) &&
-                   st.phase != HenPluginActionPhase_Finished &&
-                   armTicksToNs(armGetSystemTick()) - t0 < ActionTimeoutNs)
-                svcSleepThread(PollNs);
-        }
     }
 
     HenPluginName name;
