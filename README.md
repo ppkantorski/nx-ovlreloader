@@ -1,4 +1,4 @@
-# nx-ovlreloader
+# ☆ nx-ovlreloader
 
 Starts [nx-ovlloader](https://github.com/ppkantorski/nx-ovlloader) again without a reboot, on Switch 1 and Switch 2. It comes with nx-ovlloader and [Ultrahand Overlay](https://github.com/ppkantorski/Ultrahand-Overlay), so you don't need to install it yourself.
 
