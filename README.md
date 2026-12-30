@@ -21,3 +21,5 @@ make ounce      # Switch 2 (Ultrahand Reload)
 ## License
 
 Licensed under [GPLv2](LICENSE).
+
+Copyright © 2025–2026 ppkantorski
