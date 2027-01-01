@@ -22,4 +22,4 @@ make ounce      # Switch 2 (Ultrahand Reload)
 
 Licensed under [GPLv2](LICENSE).
 
-Copyright © 2025–2026 ppkantorski
+Copyright © 2025–2027 ppkantorski
